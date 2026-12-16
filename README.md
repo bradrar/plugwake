@@ -38,14 +38,25 @@ Lid on Charger handles all three.
 
 ## Install
 
-1. Download **`Lid-on-Charger-vX.Y.Z.zip`** from the [latest release](https://github.com/bradrar/lid-on-charger/releases/latest).
-2. Unzip it and drag **Lid on Charger** into your **Applications** folder.
-3. Open it. Because this free app isn't notarized by Apple, macOS will block it the first time:
-   1. Open **System Settings > Privacy & Security**.
-   2. Scroll down to **Security**. Next to the message about "Lid on Charger", click **Open Anyway**.
-   3. Confirm with your password or Touch ID, then click **Open**.
+1. Download **`Lid-on-Charger-vX.Y.Z.dmg`** from the [latest release](https://github.com/bradrar/lid-on-charger/releases/latest).
+2. Open the DMG and drag **Lid on Charger** onto **Applications**.
 
-   You only need to do this once.
+   ![Installer window: drag Lid on Charger to Applications](docs/installer.png)
+
+3. Open **Lid on Charger** from your Applications folder.
+
+### "Lid on Charger" Not Opened
+
+The first time you open it, macOS shows **"Apple could not verify 'Lid on Charger' is free of malware"**. This is expected. Apple shows it for any app that isn't notarized through Apple's paid developer program. It doesn't mean anything was found in the app.
+
+To open it:
+
+1. Click **Done** (not Move to Trash).
+2. Open **System Settings > Privacy & Security**.
+3. Scroll down to **Security**. Next to "Lid on Charger was blocked to protect your Mac", click **Open Anyway**.
+4. Enter your password or use Touch ID, then click **Open Anyway** again.
+
+You only need to do this once. The app's full source is in this repo if you'd like to check it first.
 
 > **Prefer Terminal?** After moving the app to Applications, run
 > `xattr -dr com.apple.quarantine "/Applications/Lid on Charger.app"`
@@ -119,8 +130,8 @@ Another keep-awake app may be holding it awake. Turn off any charger or power tr
 **Parsec can't connect after I plug in with the lid closed.**
 Wait about 15 seconds after plugging in. Check that Parsec's host is set to start at login.
 
-**macOS says the app "can't be opened".**
-Follow step 3 in [Install](#install).
+**macOS says "Apple could not verify Lid on Charger is free of malware".**
+See ["Lid on Charger" Not Opened](#lid-on-charger-not-opened).
 
 **My Mac gets warm with the lid closed.**
 That's normal for a closed MacBook under load. Keep it on a hard surface with some airflow.
@@ -146,7 +157,7 @@ cd lid-on-charger
 ./build.sh
 ```
 
-`./build.sh` builds a universal app (Apple Silicon and Intel) and installs it to `/Applications`. `./build.sh --release` builds the download zip into `dist/` instead.
+`./build.sh` builds a universal app (Apple Silicon and Intel) and installs it to `/Applications`. `./build.sh --release` builds the installer DMG into `dist/` instead (it installs [dmgbuild](https://github.com/dmgbuild/dmgbuild) into a local `.venv` the first time).
 
 ## Privacy and security
 

@@ -2,7 +2,7 @@
 # Build Lid on Charger.
 #
 #   ./build.sh            build and install to /Applications, then launch it
-#   ./build.sh --release  build a zip for GitHub Releases into dist/ (no install)
+#   ./build.sh --release  build the installer DMG for GitHub Releases into dist/ (no install)
 #
 # The app is built in a temporary folder and removed afterwards, so only one
 # copy exists on disk. Two copies with the same bundle ID confuse macOS's
@@ -27,16 +27,16 @@ for ARCH in arm64 x86_64; do
 done
 lipo -create -output "$APP/Contents/MacOS/$EXEC" "$TMP/$EXEC-arm64" "$TMP/$EXEC-x86_64"
 cp Info.plist "$APP/Contents/Info.plist"
+mkdir -p "$APP/Contents/Resources"
+cp AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 codesign --force --sign - "$APP"
 
 if [[ "$1" == "--release" ]]; then
   mkdir -p dist
-  ZIP="dist/Lid-on-Charger-v$VERSION.zip"
-  rm -f "$ZIP"
-  ditto -c -k --norsrc --noextattr --noacl --keepParent "$APP" "$ZIP"
+  DMG="dist/Lid-on-Charger-v$VERSION.dmg"
+  scripts/make-dmg.sh "$APP" "$DMG"
   $LSREGISTER -u "$APP" 2>/dev/null || true
-  shasum -a 256 "$ZIP"
-  echo "Release zip: $ZIP"
+  shasum -a 256 "$DMG"
   exit 0
 fi
 
