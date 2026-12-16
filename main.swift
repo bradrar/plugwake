@@ -1,4 +1,4 @@
-// Lid on Charger: a menu bar app that keeps the Mac awake with the lid
+// Plugwake: a menu bar app that keeps the Mac awake with the lid
 // closed only while the charger is connected.
 //
 // Charger in   -> pmset disablesleep 1 (closing the lid does not sleep)
@@ -17,7 +17,7 @@ import IOKit.ps
 import IOKit.pwr_mgt
 import ServiceManagement
 
-let sudoersPath = "/etc/sudoers.d/lid-on-charger"
+let sudoersPath = "/etc/sudoers.d/plugwake"
 let enabledKey = "enabled"
 let launchedBeforeKey = "launchedBefore"
 
@@ -32,6 +32,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var lastOnAC: Bool?
     private var permissionProblem = false
     private var permissionOK = true  // checked at launch and after setup
+    private var signalSources: [DispatchSourceSignal] = []
     // While on the charger, hold the same "keep awake" assertions a
     // keep-awake app would, so remote apps (Parsec) treat the Mac as in use.
     private var systemAssertion: IOPMAssertionID = 0
@@ -52,6 +53,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             exit(0)  // exit, not terminate: must not switch the other copy's setting off
         }
 
+        // Opened straight from the downloaded disk image: ask to install first.
+        if Bundle.main.bundlePath.hasPrefix("/Volumes/") {
+            NSApp.activate(ignoringOtherApps: true)
+            let a = NSAlert()
+            a.messageText = "Move Plugwake to Applications first"
+            a.informativeText = "Drag Plugwake onto the Applications folder in the installer window, then open it from Applications."
+            a.addButton(withTitle: "Quit")
+            a.runModal()
+            exit(0)
+        }
+
+        // If the app is stopped with a signal (for example a logout or a
+        // force quit from Terminal), still switch closed-lid sleep back off.
+        for sig in [SIGTERM, SIGINT, SIGHUP] {
+            signal(sig, SIG_IGN)
+            let source = DispatchSource.makeSignalSource(signal: sig, queue: .main)
+            source.setEventHandler { NSApp.terminate(nil) }
+            source.resume()
+            signalSources.append(source)
+        }
+
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
 
         let menu = NSMenu()
@@ -68,20 +90,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(setupItem)
         menu.addItem(.separator())
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
-        let about = NSMenuItem(title: "Lid on Charger \(version) on GitHub", action: #selector(openGitHub), keyEquivalent: "")
+        let about = NSMenuItem(title: "Plugwake \(version) on GitHub", action: #selector(openGitHub), keyEquivalent: "")
         about.target = self
         menu.addItem(about)
-        let quit = NSMenuItem(title: "Quit Lid on Charger", action: #selector(quit), keyEquivalent: "q")
+        let quit = NSMenuItem(title: "Quit Plugwake", action: #selector(quit), keyEquivalent: "q")
         quit.target = self
         menu.addItem(quit)
         statusItem.menu = menu
 
-        // First launch: start at login by default (can be turned off in the menu).
-        if !UserDefaults.standard.bool(forKey: launchedBeforeKey) {
+        // First launch from Applications: start at login by default (can be
+        // turned off in the menu). Never register a copy outside Applications.
+        let inApplications = Bundle.main.bundlePath.hasPrefix("/Applications/")
+        if inApplications, !UserDefaults.standard.bool(forKey: launchedBeforeKey) {
             UserDefaults.standard.set(true, forKey: launchedBeforeKey)
             try? SMAppService.mainApp.register()
-        } else if SMAppService.mainApp.status == .enabled,
-                  Bundle.main.bundlePath.hasPrefix("/Applications/") {
+        } else if inApplications, SMAppService.mainApp.status == .enabled {
             // Re-point "Open at Login" at this copy, in case it was
             // registered from another location.
             try? SMAppService.mainApp.unregister()
@@ -125,7 +148,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let a = NSAlert()
         a.messageText = "One-time setup"
         a.informativeText = """
-            To keep your Mac awake with the lid closed, Lid on Charger needs permission \
+            To keep your Mac awake with the lid closed, Plugwake needs permission \
             to switch macOS's closed-lid sleep on and off.
 
             It adds a single rule that allows only "pmset disablesleep 0" and \
@@ -177,7 +200,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func declareUserActive() {
-        IOPMAssertionDeclareUserActivity("Lid on Charger: charger connected" as CFString,
+        IOPMAssertionDeclareUserActivity("Plugwake: charger connected" as CFString,
                                          kIOPMUserActiveLocal, &userActivityAssertion)
     }
 
@@ -186,12 +209,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             if systemAssertion == 0 {
                 IOPMAssertionCreateWithName(kIOPMAssertPreventUserIdleSystemSleep as CFString,
                     IOPMAssertionLevel(kIOPMAssertionLevelOn),
-                    "Lid on Charger: keep the Mac awake" as CFString, &systemAssertion)
+                    "Plugwake: keep the Mac awake" as CFString, &systemAssertion)
             }
             if displayAssertion == 0 {
                 IOPMAssertionCreateWithName(kIOPMAssertPreventUserIdleDisplaySleep as CFString,
                     IOPMAssertionLevel(kIOPMAssertionLevelOn),
-                    "Lid on Charger: keep the display on" as CFString, &displayAssertion)
+                    "Plugwake: keep the display on" as CFString, &displayAssertion)
             }
         } else {
             if systemAssertion != 0 { IOPMAssertionRelease(systemAssertion); systemAssertion = 0 }
@@ -265,7 +288,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let image = NSImage(systemSymbolName: symbol, accessibilityDescription: statusLine.title)
         image?.isTemplate = true
         statusItem.button?.image = image
-        statusItem.button?.toolTip = "Lid on Charger: \(statusLine.title)"
+        statusItem.button?.toolTip = "Plugwake: \(statusLine.title)"
 
         enabledItem.state = enabled ? .on : .off
         loginItem.state = SMAppService.mainApp.status == .enabled ? .on : .off
@@ -303,7 +326,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     "/usr/sbin/visudo -cf $t && " +
                     "/usr/bin/install -o root -g wheel -m 0440 $t \(sudoersPath); rm -f $t"
         let script = "do shell script \"\(shell)\" with administrator privileges " +
-                     "with prompt \"Lid on Charger needs permission to switch closed-lid sleep on and off.\""
+                     "with prompt \"Plugwake needs permission to switch closed-lid sleep on and off.\""
         var err: NSDictionary?
         NSAppleScript(source: script)?.executeAndReturnError(&err)
         if let err, (err[NSAppleScript.errorNumber] as? Int) != -128 {
@@ -314,7 +337,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func openGitHub() {
-        NSWorkspace.shared.open(URL(string: "https://github.com/bradrar/lid-on-charger")!)
+        NSWorkspace.shared.open(URL(string: "https://github.com/bradrar/plugwake")!)
     }
 
     @objc private func quit() {

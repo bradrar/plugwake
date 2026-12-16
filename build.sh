@@ -1,5 +1,5 @@
 #!/bin/zsh
-# Build Lid on Charger.
+# Build Plugwake.
 #
 #   ./build.sh            build and install to /Applications, then launch it
 #   ./build.sh --release  build the installer DMG for GitHub Releases into dist/ (no install)
@@ -10,8 +10,8 @@
 set -e
 cd "$(dirname "$0")"
 
-NAME="Lid on Charger"
-EXEC="LidOnCharger"
+NAME="Plugwake"
+EXEC="Plugwake"
 VERSION=$(/usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" Info.plist)
 LSREGISTER=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
 
@@ -33,7 +33,7 @@ codesign --force --sign - "$APP"
 
 if [[ "$1" == "--release" ]]; then
   mkdir -p dist
-  DMG="dist/Lid-on-Charger-v$VERSION.dmg"
+  DMG="dist/Plugwake-v$VERSION.dmg"
   scripts/make-dmg.sh "$APP" "$DMG"
   $LSREGISTER -u "$APP" 2>/dev/null || true
   shasum -a 256 "$DMG"

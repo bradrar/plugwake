@@ -24,7 +24,7 @@ func text(_ s: String, _ y: CGFloat, _ font: NSFont, _ color: NSColor) {
     let a: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: color, .paragraphStyle: p]
     s.draw(in: NSRect(x: 0, y: y, width: size.width, height: 30), withAttributes: a)
 }
-text("Lid on Charger", 340, .systemFont(ofSize: 22, weight: .semibold), NSColor(calibratedWhite: 0.15, alpha: 1))
+text("Plugwake", 340, .systemFont(ofSize: 22, weight: .semibold), NSColor(calibratedWhite: 0.15, alpha: 1))
 text("Drag the app to Applications to install", 312, .systemFont(ofSize: 14), NSColor(calibratedWhite: 0.4, alpha: 1))
 
 // Arrow between the two icons (icons sit at x=160 and x=480, y=200 from the top).

@@ -1,4 +1,4 @@
-# dmgbuild settings for the Lid on Charger installer window.
+# dmgbuild settings for the Plugwake installer window.
 # Called from scripts/make-dmg.sh with -D app=<path> -D background=<path>.
 import os
 

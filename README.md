@@ -1,8 +1,10 @@
-# Lid on Charger
+<p align="center"><img src="docs/icon.png" width="128" alt="Plugwake icon"></p>
+
+<h1 align="center">Plugwake</h1>
 
 **Keep your MacBook awake with the lid closed, but only while it's charging.**
 
-Lid on Charger is a tiny, free menu bar app for macOS. Plug in the charger and your Mac stays awake with the lid shut, ready for remote access with apps like Parsec. Unplug it and your Mac goes to sleep, even if the lid is already closed.
+Plugwake is a tiny, free menu bar app for macOS. Plug in the charger and your Mac stays awake with the lid shut, ready for remote access with apps like Parsec. Unplug it and your Mac goes to sleep, even if the lid is already closed.
 
 ![macOS 13+](https://img.shields.io/badge/macOS-13%2B-blue)
 ![Apple Silicon and Intel](https://img.shields.io/badge/Apple%20Silicon%20%2B%20Intel-universal-green)
@@ -18,7 +20,7 @@ macOS puts a MacBook to sleep when you close the lid unless an external display 
 - Unplugging with the lid **already closed** leaves the Mac awake. macOS only decides to sleep at the moment the lid closes.
 - Plugging back in while the Mac is asleep only half-wakes it, so remote access apps like Parsec can't connect.
 
-Lid on Charger handles all three.
+Plugwake handles all three.
 
 ## Features
 
@@ -38,40 +40,44 @@ Lid on Charger handles all three.
 
 ## Install
 
-1. Download **`Lid-on-Charger-vX.Y.Z.dmg`** from the [latest release](https://github.com/bradrar/lid-on-charger/releases/latest).
-2. Open the DMG and drag **Lid on Charger** onto **Applications**.
+1. Download **`Plugwake-vX.Y.Z.dmg`** from the [latest release](https://github.com/bradrar/plugwake/releases/latest).
+2. Open the DMG and drag **Plugwake** onto **Applications**.
 
-   ![Installer window: drag Lid on Charger to Applications](docs/installer.png)
+   ![Installer window: drag Plugwake to Applications](docs/installer.png)
 
-3. Open **Lid on Charger** from your Applications folder.
+3. Open **Plugwake** from your Applications folder.
 
-### "Lid on Charger" Not Opened
+### "Plugwake" Not Opened
 
-The first time you open it, macOS shows **"Apple could not verify 'Lid on Charger' is free of malware"**. This is expected. Apple shows it for any app that isn't notarized through Apple's paid developer program. It doesn't mean anything was found in the app.
+The first time you open it, macOS shows **"Apple could not verify 'Plugwake' is free of malware"**. This is expected. Apple shows it for any app that isn't notarized through Apple's paid developer program. It doesn't mean anything was found in the app.
 
 To open it:
 
 1. Click **Done** (not Move to Trash).
 2. Open **System Settings > Privacy & Security**.
-3. Scroll down to **Security**. Next to "Lid on Charger was blocked to protect your Mac", click **Open Anyway**.
+3. Scroll down to **Security**. Next to "Plugwake was blocked to protect your Mac", click **Open Anyway**.
 4. Enter your password or use Touch ID, then click **Open Anyway** again.
 
 You only need to do this once. The app's full source is in this repo if you'd like to check it first.
 
 > **Prefer Terminal?** After moving the app to Applications, run
-> `xattr -dr com.apple.quarantine "/Applications/Lid on Charger.app"`
+> `xattr -dr com.apple.quarantine "/Applications/Plugwake.app"`
 > and then open it normally.
+
+### Upgrading from "Lid on Charger"
+
+Plugwake used to be called Lid on Charger. If you have it installed, quit it from its menu bar icon and drag **Lid on Charger** from Applications to the Trash before installing Plugwake. Your one-time permission carries over.
 
 ## First-time setup
 
-On first launch, Lid on Charger asks for a **one-time permission**:
+On first launch, Plugwake asks for a **one-time permission**:
 
 > **One-time setup**
-> To keep your Mac awake with the lid closed, Lid on Charger needs permission to switch macOS's closed-lid sleep on and off.
+> To keep your Mac awake with the lid closed, Plugwake needs permission to switch macOS's closed-lid sleep on and off.
 
 Click **Set Up Permission** and enter your password. That's it.
 
-What this does: it adds one rule file, `/etc/sudoers.d/lid-on-charger`, that lets your account run exactly two commands without a password:
+What this does: it adds one rule file, `/etc/sudoers.d/plugwake`, that lets your account run exactly two commands without a password:
 
 ```
 /usr/bin/pmset disablesleep 1
@@ -96,7 +102,7 @@ Menu items:
 - **Enabled** turns the app on or off. Off means normal macOS sleep.
 - **Open at Login** starts the app when you log in. This is on by default.
 - **Set Up Permission…** appears only when the permission is missing.
-- **Quit Lid on Charger** quits the app and returns your Mac to normal sleep.
+- **Quit Plugwake** quits the app and returns your Mac to normal sleep.
 
 ### Using it with Parsec (or other remote access)
 
@@ -105,11 +111,11 @@ Menu items:
 
 If the Mac was asleep, plugging in the charger wakes it. Give it about 15 seconds before you connect.
 
-Tested with Parsec. Other remote access apps (Chrome Remote Desktop, Screen Sharing) should work the same way, but they haven't been tested yet. Reports are welcome in [Issues](https://github.com/bradrar/lid-on-charger/issues).
+Tested with Parsec. Other remote access apps (Chrome Remote Desktop, Screen Sharing) should work the same way, but they haven't been tested yet. Reports are welcome in [Issues](https://github.com/bradrar/plugwake/issues).
 
 ## How it works
 
-Lid on Charger uses built-in macOS tools and APIs only:
+Plugwake uses built-in macOS tools and APIs only:
 
 | When | What the app does |
 |---|---|
@@ -130,21 +136,21 @@ Another keep-awake app may be holding it awake. Turn off any charger or power tr
 **Parsec can't connect after I plug in with the lid closed.**
 Wait about 15 seconds after plugging in. Check that Parsec's host is set to start at login.
 
-**macOS says "Apple could not verify Lid on Charger is free of malware".**
-See ["Lid on Charger" Not Opened](#lid-on-charger-not-opened).
+**macOS says "Apple could not verify Plugwake is free of malware".**
+See ["Plugwake" Not Opened](#plugwake-not-opened).
 
 **My Mac gets warm with the lid closed.**
 That's normal for a closed MacBook under load. Keep it on a hard surface with some airflow.
 
 ## Uninstall
 
-1. Click the menu bar icon and choose **Quit Lid on Charger**. This returns your Mac to normal sleep.
-2. Drag **Lid on Charger** from Applications to the Trash. If it still shows in **System Settings > General > Login Items**, remove it there.
+1. Click the menu bar icon and choose **Quit Plugwake**. This returns your Mac to normal sleep.
+2. Drag **Plugwake** from Applications to the Trash. If it still shows in **System Settings > General > Login Items**, remove it there.
 3. Remove the permission rule and the app's settings:
 
 ```bash
-sudo rm /etc/sudoers.d/lid-on-charger
-defaults delete com.bradrar.LidOnCharger
+sudo rm -f /etc/sudoers.d/plugwake /etc/sudoers.d/lid-on-charger
+defaults delete com.bradrar.Plugwake
 ```
 
 ## Build from source
@@ -152,8 +158,8 @@ defaults delete com.bradrar.LidOnCharger
 You need the Xcode Command Line Tools (`xcode-select --install`).
 
 ```bash
-git clone https://github.com/bradrar/lid-on-charger.git
-cd lid-on-charger
+git clone https://github.com/bradrar/plugwake.git
+cd plugwake
 ./build.sh
 ```
 
@@ -167,7 +173,7 @@ cd lid-on-charger
 
 ## Contributing
 
-Bug reports and pull requests are welcome. Please open an [issue](https://github.com/bradrar/lid-on-charger/issues) first for anything larger than a small fix.
+Bug reports and pull requests are welcome. Please open an [issue](https://github.com/bradrar/plugwake/issues) first for anything larger than a small fix.
 
 ## License
 

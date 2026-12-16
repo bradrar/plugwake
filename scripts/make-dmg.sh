@@ -28,5 +28,5 @@ tiffutil -cathidpicheck "$WORK/bg.png" "$WORK/bg@2x.png" -out "$WORK/background.
 rm -f "$OUT"
 "$VENV/bin/dmgbuild" -s "$HERE/dmg-settings.py" \
   -D app="$APP" -D background="$WORK/background.tiff" \
-  "Lid on Charger" "$OUT" >/dev/null
+  "Plugwake" "$OUT" >/dev/null
 echo "DMG: $OUT"
