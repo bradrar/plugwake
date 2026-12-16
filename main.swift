@@ -185,12 +185,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         try? SMAppService.mainApp.unregister()
         if let id = Bundle.main.bundleIdentifier {
             UserDefaults.standard.removePersistentDomain(forName: id)
+            UserDefaults.standard.synchronize()
+        }
+    }
+
+    /// macOS only decides on closed-lid sleep when the lid closes. If
+    /// closed-lid mode is switched off while the lid is already shut, the
+    /// Mac would stay awake until the lid is opened, so sleep it now.
+    private func sleepIfLidClosed() {
+        if isLidClosed() {
+            run("/usr/bin/pmset", ["sleepnow"])
         }
     }
 
     private func cleanUpAfterRemoval() {
         timer?.invalidate()
         restoreNormalSleep()
+        sleepIfLidClosed()
         exit(0)  // already cleaned up; skip applicationWillTerminate
     }
 
@@ -217,6 +228,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let ruleRemoved = err == nil
 
         NSWorkspace.shared.recycle([Bundle.main.bundleURL]) { _, _ in
+            self.sleepIfLidClosed()
             if !ruleRemoved {
                 self.alert("Plugwake is uninstalled",
                            "Your Mac is back to normal sleep. The permission rule wasn't removed. " +
@@ -237,15 +249,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         let onAC = isOnACPower()
         let want = enabled && onAC
-        if currentDisableSleep() != want {
+        let wasOn = currentDisableSleep()
+        if wasOn != want {
             permissionProblem = !setDisableSleep(want)
         } else {
             permissionProblem = false
         }
-        // Unplugged while the lid is already closed: macOS only decides to
-        // sleep when the lid closes, so put it to sleep now.
-        if enabled, lastOnAC == true, !onAC, isLidClosed() {
-            run("/usr/bin/pmset", ["sleepnow"])
+        // Closed-lid mode just went off (unplugged, or Enabled switched off)
+        // while the lid is shut: sleep now, as a normal Mac would.
+        if wasOn, !want, !permissionProblem {
+            sleepIfLidClosed()
         }
         // Just plugged in (or just woke up on the charger): tell macOS a user
         // is active so it comes fully awake, with network and remote apps
@@ -407,6 +420,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func quit() {
+        timer?.invalidate()
+        holdAwakeAssertions(false)
+        if currentDisableSleep(), setDisableSleep(false) {
+            sleepIfLidClosed()
+        }
         NSApp.terminate(nil)
     }
 
