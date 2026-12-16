@@ -93,6 +93,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let about = NSMenuItem(title: "Plugwake \(version) on GitHub", action: #selector(openGitHub), keyEquivalent: "")
         about.target = self
         menu.addItem(about)
+        let uninstallItem = NSMenuItem(title: "Uninstall Plugwake…", action: #selector(uninstall), keyEquivalent: "")
+        uninstallItem.target = self
+        menu.addItem(uninstallItem)
         let quit = NSMenuItem(title: "Quit Plugwake", action: #selector(quit), keyEquivalent: "q")
         quit.target = self
         menu.addItem(quit)
@@ -166,9 +169,72 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         setDisableSleep(false)
     }
 
+    // MARK: - Removal
+
+    private func appWasRemoved() -> Bool {
+        // bundlePath keeps the path the app was launched from; after a move
+        // to the Trash nothing exists there any more.
+        !FileManager.default.fileExists(atPath: Bundle.main.bundlePath)
+    }
+
+    /// Everything Plugwake changed, undone (except the permission rule,
+    /// which needs your password: see uninstall()).
+    private func restoreNormalSleep() {
+        holdAwakeAssertions(false)
+        setDisableSleep(false)
+        try? SMAppService.mainApp.unregister()
+        if let id = Bundle.main.bundleIdentifier {
+            UserDefaults.standard.removePersistentDomain(forName: id)
+        }
+    }
+
+    private func cleanUpAfterRemoval() {
+        timer?.invalidate()
+        restoreNormalSleep()
+        exit(0)  // already cleaned up; skip applicationWillTerminate
+    }
+
+    @objc private func uninstall() {
+        NSApp.activate(ignoringOtherApps: true)
+        let a = NSAlert()
+        a.messageText = "Uninstall Plugwake?"
+        a.informativeText = """
+            Your Mac goes back to normal sleep. Plugwake removes its login item, \
+            its settings and its permission rule (you'll be asked for your password), \
+            then moves itself to the Trash.
+            """
+        a.addButton(withTitle: "Uninstall")
+        a.addButton(withTitle: "Cancel")
+        guard a.runModal() == .alertFirstButtonReturn else { return }
+
+        timer?.invalidate()
+        restoreNormalSleep()  // needs the rule, so it runs first
+
+        let script = "do shell script \"/bin/rm -f /etc/sudoers.d/plugwake /etc/sudoers.d/lid-on-charger\" " +
+                     "with administrator privileges with prompt \"Plugwake is removing its permission rule.\""
+        var err: NSDictionary?
+        NSAppleScript(source: script)?.executeAndReturnError(&err)
+        let ruleRemoved = err == nil
+
+        NSWorkspace.shared.recycle([Bundle.main.bundleURL]) { _, _ in
+            if !ruleRemoved {
+                self.alert("Plugwake is uninstalled",
+                           "Your Mac is back to normal sleep. The permission rule wasn't removed. " +
+                           "To remove it, run this in Terminal:\n\nsudo rm -f /etc/sudoers.d/plugwake")
+            }
+            exit(0)
+        }
+    }
+
     // MARK: - Core logic
 
     func reconcile() {
+        // The app was deleted or moved to the Trash while running: put the
+        // Mac back to normal sleep, remove what the app added, and quit.
+        if appWasRemoved() {
+            cleanUpAfterRemoval()
+            return
+        }
         let onAC = isOnACPower()
         let want = enabled && onAC
         if currentDisableSleep() != want {

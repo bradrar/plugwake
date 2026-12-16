@@ -102,6 +102,7 @@ Menu items:
 - **Enabled** turns the app on or off. Off means normal macOS sleep.
 - **Open at Login** starts the app when you log in. This is on by default.
 - **Set Up Permission…** appears only when the permission is missing.
+- **Uninstall Plugwake…** removes the app and everything it added. See [Uninstall](#uninstall).
 - **Quit Plugwake** quits the app and returns your Mac to normal sleep.
 
 ### Using it with Parsec (or other remote access)
@@ -144,9 +145,17 @@ That's normal for a closed MacBook under load. Keep it on a hard surface with so
 
 ## Uninstall
 
-1. Click the menu bar icon and choose **Quit Plugwake**. This returns your Mac to normal sleep.
-2. Drag **Plugwake** from Applications to the Trash. If it still shows in **System Settings > General > Login Items**, remove it there.
-3. Remove the permission rule and the app's settings:
+**Easiest:** click the menu bar icon and choose **Uninstall Plugwake…**. Your Mac goes back to normal sleep, and Plugwake removes its login item, its settings and its permission rule (you'll be asked for your password once), then moves itself to the Trash.
+
+**Or just drag Plugwake to the Trash.** Within a few seconds the running app notices, puts your Mac back to normal sleep, removes its login item and settings, and quits. Only the small permission rule stays behind. It lets your account switch closed-lid sleep on and off and nothing else. To remove it too, run this in Terminal:
+
+```bash
+sudo rm -f /etc/sudoers.d/plugwake /etc/sudoers.d/lid-on-charger
+```
+
+Closed-lid mode is never saved across a restart, so a restart always brings back normal sleep, even if the app was removed in some other way.
+
+**Manual cleanup** (only needed for versions before 2.1.0):
 
 ```bash
 sudo rm -f /etc/sudoers.d/plugwake /etc/sudoers.d/lid-on-charger
