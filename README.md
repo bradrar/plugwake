@@ -1,0 +1,163 @@
+# Lid on Charger
+
+**Keep your MacBook awake with the lid closed, but only while it's charging.**
+
+Lid on Charger is a tiny, free menu bar app for macOS. Plug in the charger and your Mac stays awake with the lid shut, ready for remote access with apps like Parsec. Unplug it and your Mac goes to sleep, even if the lid is already closed.
+
+![macOS 13+](https://img.shields.io/badge/macOS-13%2B-blue)
+![Apple Silicon and Intel](https://img.shields.io/badge/Apple%20Silicon%20%2B%20Intel-universal-green)
+![License: MIT](https://img.shields.io/badge/license-MIT-lightgrey)
+
+---
+
+## Why this exists
+
+macOS puts a MacBook to sleep when you close the lid unless an external display is connected. Keep-awake apps can stop that, but in testing they didn't follow the charger reliably:
+
+- Sessions started by hand keep running after you unplug, so the Mac stays awake in your bag.
+- Unplugging with the lid **already closed** leaves the Mac awake. macOS only decides to sleep at the moment the lid closes.
+- Plugging back in while the Mac is asleep only half-wakes it, so remote access apps like Parsec can't connect.
+
+Lid on Charger handles all three.
+
+## Features
+
+- **Charger in:** the Mac stays awake with the lid closed.
+- **Charger out:** normal sleep comes back, and if the lid is already closed, the Mac sleeps right away.
+- **Plug in while asleep:** the Mac wakes fully, so Parsec and other remote access apps can connect without opening the lid.
+- Reacts the moment the power source changes, and re-checks every 5 seconds in case another app changes the setting.
+- Menu bar icon shows the current state at a glance.
+- Opens at login. One switch to turn it off.
+- No network access, no analytics, no settings to tune.
+
+## Requirements
+
+- A MacBook (Apple Silicon or Intel)
+- macOS 13 Ventura or later
+- An administrator account for the one-time permission setup
+
+## Install
+
+1. Download **`Lid-on-Charger-vX.Y.Z.zip`** from the [latest release](https://github.com/bradrar/lid-on-charger/releases/latest).
+2. Unzip it and drag **Lid on Charger** into your **Applications** folder.
+3. Open it. Because this free app isn't notarized by Apple, macOS will block it the first time:
+   1. Open **System Settings > Privacy & Security**.
+   2. Scroll down to **Security**. Next to the message about "Lid on Charger", click **Open Anyway**.
+   3. Confirm with your password or Touch ID, then click **Open**.
+
+   You only need to do this once.
+
+> **Prefer Terminal?** After moving the app to Applications, run
+> `xattr -dr com.apple.quarantine "/Applications/Lid on Charger.app"`
+> and then open it normally.
+
+## First-time setup
+
+On first launch, Lid on Charger asks for a **one-time permission**:
+
+> **One-time setup**
+> To keep your Mac awake with the lid closed, Lid on Charger needs permission to switch macOS's closed-lid sleep on and off.
+
+Click **Set Up Permission** and enter your password. That's it.
+
+What this does: it adds one rule file, `/etc/sudoers.d/lid-on-charger`, that lets your account run exactly two commands without a password:
+
+```
+/usr/bin/pmset disablesleep 1
+/usr/bin/pmset disablesleep 0
+```
+
+Nothing else is allowed. The rule is checked with `visudo` before it's installed. If you click **Later**, you can run the setup any time from the menu bar icon.
+
+## Using it
+
+Click the plug icon in the menu bar.
+
+| Icon | Status | What it means |
+|---|---|---|
+| Filled plug | **On: charger connected** | Closing the lid keeps the Mac awake |
+| Outline plug | **Waiting: on battery** | Closing the lid puts the Mac to sleep |
+| Crossed-out laptop | **Off** | The app is switched off, normal sleep |
+| Warning triangle | **Needs permission** | Run **Set Up Permission…** from the menu |
+
+Menu items:
+
+- **Enabled** turns the app on or off. Off means normal macOS sleep.
+- **Open at Login** starts the app when you log in. This is on by default.
+- **Set Up Permission…** appears only when the permission is missing.
+- **Quit Lid on Charger** quits the app and returns your Mac to normal sleep.
+
+### Using it with Parsec (or other remote access)
+
+1. Plug in the charger and close the lid.
+2. Connect from your other device as usual.
+
+If the Mac was asleep, plugging in the charger wakes it. Give it about 15 seconds before you connect.
+
+Tested with Parsec. Other remote access apps (Chrome Remote Desktop, Screen Sharing) should work the same way, but they haven't been tested yet. Reports are welcome in [Issues](https://github.com/bradrar/lid-on-charger/issues).
+
+## How it works
+
+Lid on Charger uses built-in macOS tools and APIs only:
+
+| When | What the app does |
+|---|---|
+| Charger connected | Runs `pmset disablesleep 1` so closing the lid doesn't sleep the Mac. Holds "prevent idle sleep" and "keep display on" power assertions. Declares user activity so a sleeping Mac wakes fully. |
+| Charger disconnected | Runs `pmset disablesleep 0` and releases the assertions. If the lid is closed, runs `pmset sleepnow`. |
+| App switched off or quit | Runs `pmset disablesleep 0` and releases everything, so your Mac goes back to normal sleep. |
+
+It listens for power source changes through IOKit, so it reacts instantly. The whole app is one Swift file: [`main.swift`](main.swift).
+
+## Troubleshooting
+
+**The Mac sleeps when I close the lid on the charger.**
+Open the menu. If it says **Needs permission**, run **Set Up Permission…**. If it says **Off**, tick **Enabled**.
+
+**The Mac stays awake after I unplug.**
+Another keep-awake app may be holding it awake. Turn off any charger or power triggers in apps such as Amphetamine or Vorssaint, and stop any sessions you started by hand. Only one app should manage closed-lid sleep.
+
+**Parsec can't connect after I plug in with the lid closed.**
+Wait about 15 seconds after plugging in. Check that Parsec's host is set to start at login.
+
+**macOS says the app "can't be opened".**
+Follow step 3 in [Install](#install).
+
+**My Mac gets warm with the lid closed.**
+That's normal for a closed MacBook under load. Keep it on a hard surface with some airflow.
+
+## Uninstall
+
+1. Click the menu bar icon and choose **Quit Lid on Charger**. This returns your Mac to normal sleep.
+2. Drag **Lid on Charger** from Applications to the Trash. If it still shows in **System Settings > General > Login Items**, remove it there.
+3. Remove the permission rule and the app's settings:
+
+```bash
+sudo rm /etc/sudoers.d/lid-on-charger
+defaults delete com.bradrar.LidOnCharger
+```
+
+## Build from source
+
+You need the Xcode Command Line Tools (`xcode-select --install`).
+
+```bash
+git clone https://github.com/bradrar/lid-on-charger.git
+cd lid-on-charger
+./build.sh
+```
+
+`./build.sh` builds a universal app (Apple Silicon and Intel) and installs it to `/Applications`. `./build.sh --release` builds the download zip into `dist/` instead.
+
+## Privacy and security
+
+- No network access, analytics or tracking.
+- The only elevated permission is the two-command rule described in [First-time setup](#first-time-setup).
+- The source is short and readable. Please review it before installing.
+
+## Contributing
+
+Bug reports and pull requests are welcome. Please open an [issue](https://github.com/bradrar/lid-on-charger/issues) first for anything larger than a small fix.
+
+## License
+
+[MIT](LICENSE) © 2026 Brad Baguyo
