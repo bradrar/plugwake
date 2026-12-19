@@ -25,6 +25,7 @@ Plugwake handles all three.
 ## Features
 
 - **Charger in:** the Mac stays awake with the lid closed.
+- **Lid closed, screen black:** the built-in screen's light switches off when the lid closes and returns to your brightness when it opens. Remote access keeps working.
 - **Charger out:** normal sleep comes back, and if the lid is already closed, the Mac sleeps right away.
 - **Plug in while asleep:** the Mac wakes fully, so Parsec and other remote access apps can connect without opening the lid.
 - Reacts the moment the power source changes, and re-checks every 5 seconds in case another app changes the setting.
@@ -116,17 +117,21 @@ Tested with Parsec. Other remote access apps (Chrome Remote Desktop, Screen Shar
 
 ## How it works
 
-Plugwake uses built-in macOS tools and APIs only:
+Plugwake uses only what's built into macOS. Screen brightness goes through DisplayServices, a private Apple framework, because macOS has no public call for it:
 
 | When | What the app does |
 |---|---|
 | Charger connected | Runs `pmset disablesleep 1` so closing the lid doesn't sleep the Mac. Holds "prevent idle sleep" and "keep display on" power assertions. Declares user activity so a sleeping Mac wakes fully. |
+| Lid closed on the charger | Saves the built-in screen's brightness and sets it to 0, which turns its backlight off. The display itself stays active so remote access apps still have a picture. Opening the lid restores the brightness. |
 | Charger disconnected | Runs `pmset disablesleep 0` and releases the assertions. If the lid is closed, runs `pmset sleepnow`. |
 | App switched off or quit | Runs `pmset disablesleep 0` and releases everything, so your Mac goes back to normal sleep. |
 
-It listens for power source changes through IOKit, so it reacts instantly. The whole app is one Swift file: [`main.swift`](main.swift).
+It listens for power source and lid changes through IOKit, so it reacts instantly. The app is two Swift files: [`main.swift`](main.swift) and [`BuiltInScreen.swift`](BuiltInScreen.swift).
 
 ## Troubleshooting
+
+**The screen stays black after I open the lid.**
+Press the brightness up key. This can only happen if Plugwake was force-quit while the lid was closed. Opening Plugwake again also restores it.
 
 **The Mac sleeps when I close the lid on the charger.**
 Open the menu. If it says **Needs permission**, run **Set Up Permission…**. If it says **Off**, tick **Enabled**.

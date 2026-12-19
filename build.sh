@@ -22,7 +22,7 @@ mkdir -p "$APP/Contents/MacOS"
 
 # Universal binary: Apple Silicon + Intel, macOS 13 or later.
 for ARCH in arm64 x86_64; do
-  swiftc -O -target "$ARCH-apple-macos13.0" -o "$TMP/$EXEC-$ARCH" main.swift \
+  swiftc -O -target "$ARCH-apple-macos13.0" -o "$TMP/$EXEC-$ARCH" main.swift BuiltInScreen.swift \
     -framework IOKit -framework ServiceManagement
 done
 lipo -create -output "$APP/Contents/MacOS/$EXEC" "$TMP/$EXEC-arm64" "$TMP/$EXEC-x86_64"

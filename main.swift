@@ -4,6 +4,8 @@
 // Charger in   -> pmset disablesleep 1 (closing the lid does not sleep)
 // Charger out  -> pmset disablesleep 0, and if the lid is already closed,
 //                 put the Mac to sleep right away
+// Lid closed while on the charger -> the built-in screen goes black
+//                 (see BuiltInScreen.swift) and comes back when it opens
 // Switched off or quit -> disablesleep 0 (normal sleep)
 //
 // pmset disablesleep needs root, so the app runs it through `sudo -n`,
@@ -30,6 +32,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let setupItem = NSMenuItem(title: "Set Up Permission…", action: #selector(setUpPermission), keyEquivalent: "")
     private var timer: Timer?
     private var lastOnAC: Bool?
+    private let screen = BuiltInScreen()
+    private var shuttingDown = false  // quitting or uninstalling: change nothing more
+    private var lidPort: IONotificationPortRef?
+    private var lidNotification: io_object_t = 0
     private var permissionProblem = false
     private var permissionOK = true  // checked at launch and after setup
     private var signalSources: [DispatchSourceSignal] = []
@@ -125,6 +131,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Safety net: re-check every 5 seconds in case another app changed it.
         timer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in self?.reconcile() }
 
+        watchLid()
+
         // After any wake, re-check (plugging in while asleep wakes the Mac).
         NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.didWakeNotification, object: nil, queue: .main
@@ -140,6 +148,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if !permissionOK {
             DispatchQueue.main.async { [weak self] in self?.offerPermissionSetup() }
         }
+    }
+
+    /// Calls updateScreen() as soon as the lid opens or closes.
+    private func watchLid() {
+        guard let port = IONotificationPortCreate(kIOMainPortDefault) else { return }
+        lidPort = port
+        IONotificationPortSetDispatchQueue(port, .main)
+        let root = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("IOPMrootDomain"))
+        defer { IOObjectRelease(root) }
+        IOServiceAddInterestNotification(port, root, kIOGeneralInterest, { ctx, _, _, _ in
+            guard let ctx else { return }
+            Unmanaged<AppDelegate>.fromOpaque(ctx).takeUnretainedValue().updateScreen()
+        }, Unmanaged.passUnretained(self).toOpaque(), &lidNotification)
+    }
+
+    /// Black while the lid is closed on the charger, normal otherwise.
+    private func updateScreen() {
+        if shuttingDown { return }
+        screen.setBlack(enabled && isOnACPower() && isLidClosed())
     }
 
     private func hasPermission() -> Bool {
@@ -165,6 +192,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        shuttingDown = true
+        screen.setBlack(false)
         holdAwakeAssertions(false)
         setDisableSleep(false)
     }
@@ -180,6 +209,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Everything Plugwake changed, undone (except the permission rule,
     /// which needs your password: see uninstall()).
     private func restoreNormalSleep() {
+        shuttingDown = true
+        screen.setBlack(false)
         holdAwakeAssertions(false)
         setDisableSleep(false)
         try? SMAppService.mainApp.unregister()
@@ -241,12 +272,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // MARK: - Core logic
 
     func reconcile() {
+        if shuttingDown { return }
         // The app was deleted or moved to the Trash while running: put the
         // Mac back to normal sleep, remove what the app added, and quit.
         if appWasRemoved() {
             cleanUpAfterRemoval()
             return
         }
+        updateScreen()
         let onAC = isOnACPower()
         let want = enabled && onAC
         let wasOn = currentDisableSleep()
@@ -358,7 +391,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         } else if active {
             symbol = "powerplug.fill"
             statusLine.title = "On: charger connected"
-            detailLine.title = "Lid closed = stays awake"
+            detailLine.title = "Lid closed = stays awake, screen black"
         } else {
             symbol = "powerplug"
             statusLine.title = "Waiting: on battery"
@@ -421,6 +454,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func quit() {
         timer?.invalidate()
+        shuttingDown = true
+        screen.setBlack(false)
         holdAwakeAssertions(false)
         if currentDisableSleep(), setDisableSleep(false) {
             sleepIfLidClosed()
